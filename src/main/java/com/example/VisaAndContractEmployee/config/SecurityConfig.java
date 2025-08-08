@@ -1,28 +1,38 @@
 package com.example.VisaAndContractEmployee.config;
 
+import com.example.VisaAndContractEmployee.dto.ApiResponse;
+import com.example.VisaAndContractEmployee.dto.LoginResponsesDTO;
 import com.example.VisaAndContractEmployee.security.JwtRequestFilter;
+import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.access.AccessDeniedHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
 
+import java.time.ZonedDateTime;
 import java.util.List;
+
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 @Configuration
 @EnableWebSecurity
 public class SecurityConfig {
 
     private final JwtRequestFilter jwtRequestFilter;
+    private final ObjectMapper objectMapper;
 
-    public SecurityConfig(JwtRequestFilter jwtRequestFilter) {
+    public SecurityConfig(JwtRequestFilter jwtRequestFilter, ObjectMapper objectMapper) {
         this.jwtRequestFilter = jwtRequestFilter;
+        this.objectMapper = objectMapper;
     }
 
     @Bean
@@ -39,15 +49,36 @@ public class SecurityConfig {
                 .csrf(csrf -> csrf.disable())
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(auth -> auth
-                        .requestMatchers("/api/auth/login", "/api/auth/register").permitAll()
-                        .requestMatchers(HttpMethod.GET, "/api/contracts/**").hasAnyAuthority("ROLE_MEMBER", "ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.POST, "/api/contracts/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.PUT, "/api/contracts/**").hasAuthority("ROLE_ADMIN")
-                        .requestMatchers(HttpMethod.DELETE, "/api/contracts/**").hasAuthority("ROLE_ADMIN")
+                        .requestMatchers("/api/auth/**").permitAll()
+                        .requestMatchers(HttpMethod.GET, "/api/contracts/**").hasAnyRole("USER", "ADMIN")
+                        .requestMatchers(HttpMethod.POST, "/api/contracts/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.PUT, "/api/contracts/**").hasRole("ADMIN")
+                        .requestMatchers(HttpMethod.DELETE, "/api/contracts/**").hasRole("ADMIN")
                         .anyRequest().authenticated()
                 )
-                .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class);
+                .addFilterBefore(jwtRequestFilter, UsernamePasswordAuthenticationFilter.class)
+                .exceptionHandling(exception -> exception
+                        .accessDeniedHandler(accessDeniedHandler())
+                );
         return http.build();
+    }
+
+    @Bean
+    public AccessDeniedHandler accessDeniedHandler() {
+        return (request, response, accessDeniedException) -> {
+            response.setStatus(HttpServletResponse.SC_FORBIDDEN);
+            response.setContentType("application/json");
+            ApiResponse<Object> errorResponse = ApiResponse.builder()
+                .success(false)
+                .message(accessDeniedException.getMessage() != null && accessDeniedException.getMessage().toLowerCase().contains("jwt token is expired")
+                    ? "JWT token is expired"
+                    : "Access denied: You do not have permission to perform this action.")
+                .status(403)
+                .timestamp(java.time.LocalDateTime.now())
+                .data(null)
+                .build();
+            objectMapper.writeValue(response.getWriter(), errorResponse);
+        };
     }
 
     @Bean

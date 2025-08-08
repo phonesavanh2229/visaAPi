@@ -1,7 +1,6 @@
 package com.example.VisaAndContractEmployee.controller;
 
 import com.example.VisaAndContractEmployee.dto.ApiResponse;
-import com.example.VisaAndContractEmployee.exception.ApiError;
 import com.example.VisaAndContractEmployee.dto.LoginRequest;
 import com.example.VisaAndContractEmployee.dto.LoginResponsesDTO;
 import com.example.VisaAndContractEmployee.exception.InvalidCredentialsException;
@@ -23,7 +22,7 @@ import org.springframework.web.bind.annotation.*;
  */
 @RestController
 @RequestMapping("/api/auth")
-@CrossOrigin(origins = "http://localhost:5500", allowCredentials = "true")
+@CrossOrigin(origins = "http://localhost:3000", allowCredentials = "true")
 public class AuthController {
 
     @Autowired
@@ -103,13 +102,14 @@ public class AuthController {
             return ResponseEntity.ok(successResponse);
 
         } catch (InvalidCredentialsException e) {
-            ApiError error = new ApiError(
-                    HttpStatus.UNAUTHORIZED,
-                    e.getMessage(),
-                    request.getRequestURI()
-            );
-            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(error);
+            ApiResponse<LoginResponsesDTO> errorResponse = ApiResponse.<LoginResponsesDTO>builder()
+                    .success(false)
+                    .message(e.getMessage())
+                    .status(HttpStatus.UNAUTHORIZED.value())
+                    .timestamp(LocalDateTime.now())
+                    .data(null)
+                    .build();
+            return ResponseEntity.status(HttpStatus.UNAUTHORIZED).body(errorResponse);
         }
     }
-
 }

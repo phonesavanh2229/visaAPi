@@ -14,32 +14,20 @@ import java.util.HashSet;
 @Table(name = "users")
 public class UserEntity {
 
-    @Id
-    @GeneratedValue(strategy = GenerationType.IDENTITY)
-    private long id;
+     @Id
+     @GeneratedValue(strategy = GenerationType.IDENTITY)
+     private long id;
 
-    @Column(unique = true, nullable = false)
-    private String username;
+     @Column(unique = true, nullable = false)
+     private String username;
 
-    @Column(nullable = false)
-    private String password;
+     @Column(nullable = false)
+     private String password;
 
      @ElementCollection(fetch = FetchType.EAGER)
+     @CollectionTable(name = "roles", joinColumns = @JoinColumn(name = "user_id"))
      @Enumerated(EnumType.STRING)
-     @CollectionTable(
-             name = "user_roles",
-             joinColumns = @JoinColumn(name = "user_id")
-     )
-     @Column(name = "role")
      private Set<Role> roles = new HashSet<>();
-
-    }
-//
-//    public UserEntity(String username, String password) {
-//        this.username=username;
-//        this.password=password;
-//        this.role="user";
-//    }
-
+ }
  
 

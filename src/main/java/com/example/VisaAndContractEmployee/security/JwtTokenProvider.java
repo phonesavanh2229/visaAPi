@@ -7,10 +7,10 @@ import io.jsonwebtoken.ExpiredJwtException;
 import io.jsonwebtoken.UnsupportedJwtException;
 import io.jsonwebtoken.MalformedJwtException;
 import org.springframework.stereotype.Component;
-
+import  java.util.*;
 import java.util.Date;
 import java.util.ResourceBundle;
-
+import java.util.stream.Collectors;
 @Component
 public class JwtTokenProvider {
 
@@ -22,14 +22,21 @@ public class JwtTokenProvider {
     }
 
 
-    public String createToken(String username) {
+    public String createToken(String username, List<String> roles) {
         long now = System.currentTimeMillis();
         return Jwts.builder()
                 .setSubject(username)
+                .claim("roles", roles)
                 .setIssuedAt(new Date(now))
                 .setExpiration(new Date(now + 10 * 60 * 1000))
                 .signWith(SignatureAlgorithm.HS256, secretKey)
                 .compact();
+    }
+
+    // Deprecated: use createToken(username, roles) instead
+    @Deprecated
+    public String createToken(String username) {
+        return createToken(username, List.of());
     }
 
     public String createRefreshToken(String username) {
@@ -67,7 +74,19 @@ public class JwtTokenProvider {
             throw new RuntimeException("Invalid JWT token", e);
         }
     }
-
+    public List<String> getRolesFromToken(String token) {
+        Claims claims = Jwts.parser()
+                .setSigningKey(secretKey)
+                .parseClaimsJws(token)
+                .getBody();
+        Object roles = claims.get("roles");
+        if (roles instanceof List<?>) {
+            return ((List<?>) roles).stream()
+                    .map(Object::toString)
+                    .collect(Collectors.toList());
+        }
+        return new ArrayList<>();
+    }
     public String getUsernameFromToken(String token) {
         Claims claims = Jwts.parser()
                 .setSigningKey(secretKey)

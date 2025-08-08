@@ -39,7 +39,7 @@ public class AuthService {
         user.setPassword(passwordEncoder.encode(user.getPassword()));
 
         if (user.getRoles() == null || user.getRoles().isEmpty()) {
-            user.setRoles(Set.of(Role.ROLE_User));
+            user.setRoles(Set.of(Role.ROLE_USER));
         } else {
             Set<Role> normalizedRoles = user.getRoles().stream()
                     .map(role -> {
@@ -63,10 +63,10 @@ public class AuthService {
             UserEntity user = userOptional.get();
             if (passwordEncoder.matches(password, user.getPassword())) {
                 List<String> roles = user.getRoles().stream()
-                        .map(Role::name)
+                        .map(role -> role.name().replace("ROLE_", ""))
                         .collect(Collectors.toList());
 
-                String token = jwtTokenProvider.createToken(username);
+                String token = jwtTokenProvider.createToken(username, roles);
                 String refreshToken = jwtTokenProvider.createRefreshToken(username);
 
                 long issuedAt = Instant.now().toEpochMilli();

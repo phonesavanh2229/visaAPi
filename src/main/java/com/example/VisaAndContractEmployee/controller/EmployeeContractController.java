@@ -7,7 +7,6 @@ import com.example.VisaAndContractEmployee.ratelimiter.IpRateLimiter;
 import com.example.VisaAndContractEmployee.service.EmployeeContractService;
 
 import java.time.LocalDateTime;
-import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Optional;
 import java.util.stream.Collectors;
@@ -18,6 +17,7 @@ import org.springframework.web.bind.annotation.*;
 
 @RestController
 @RequestMapping("/api/contracts")
+@CrossOrigin(origins = "http://localhost:3000", allowCredentials = "true")
 public class EmployeeContractController {
 
     private final EmployeeContractService service;
@@ -28,48 +28,58 @@ public class EmployeeContractController {
     }
 
     @GetMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ROLE_USER', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<ApiResponse<ContractEmployeeDTO>> getContractById(@PathVariable int id) {
+        if (id <= 0) {
+            return ResponseEntity.badRequest().body(ApiResponse.<ContractEmployeeDTO>builder()
+                    .success(false)
+                    .message("Invalid contract ID")
+                    .status(HttpStatus.BAD_REQUEST.value())
+                    .timestamp(LocalDateTime.now())
+                    .build());
+        }
+
         Optional<EmployeeContract> optionalContract = service.findById(id);
 
         if (optionalContract.isEmpty()) {
-            ApiResponse<ContractEmployeeDTO> response = ApiResponse.<ContractEmployeeDTO>builder()
-                    .success(false)
-                    .message("Contract not found")
-                    .status(404)
-                    .timestamp(LocalDateTime.now())
-                    .data(null)
-                    .build();
-            return ResponseEntity.status(HttpStatus.NOT_FOUND).body(response);
+            return ResponseEntity.status(HttpStatus.NOT_FOUND)
+                    .body(ApiResponse.<ContractEmployeeDTO>builder()
+                            .success(false)
+                            .message("Contract not found")
+                            .status(HttpStatus.NOT_FOUND.value())
+                            .timestamp(LocalDateTime.now())
+                            .build());
         }
 
         EmployeeContract contract = optionalContract.get();
+        ContractEmployeeDTO dto = mapToDTO(contract);
 
-        // แปลงเป็น DTO
+        return ResponseEntity.ok(ApiResponse.<ContractEmployeeDTO>builder()
+                .success(true)
+                .message("Contract retrieved successfully")
+                .status(HttpStatus.OK.value())
+                .data(dto)
+                .timestamp(LocalDateTime.now())
+                .build());
+    }
+
+    private ContractEmployeeDTO mapToDTO(EmployeeContract contract) {
         ContractEmployeeDTO dto = new ContractEmployeeDTO();
         dto.setId(contract.getId());
         dto.setEmployeeName(contract.getEmployeeName());
         dto.setDepartment(contract.getDepartment());
         dto.setPhone(contract.getPhone());
-        dto.setStartDate(contract.getStartDate().toString());
-        dto.setEndDate(contract.getEndDate().toString());
+        dto.setStartDate(contract.getStartDate() != null ? contract.getStartDate().toString() : null);
+        dto.setEndDate(contract.getEndDate() != null ? contract.getEndDate().toString() : null);
         dto.setDocumentPath(contract.getDocumentPath());
         dto.setStatus(contract.getStatus());
-        dto.setStatusLabel(contract.getStatus() == 1 ? "Active" : "Inactive");
-
-        ApiResponse<ContractEmployeeDTO> response = ApiResponse.<ContractEmployeeDTO>builder()
-                .success(true)
-                .message("Contract found")
-                .status(200)
-                .timestamp(LocalDateTime.now())
-                .data(dto)
-                .build();
-
-        return ResponseEntity.ok(response);
+        dto.setStatusLabel(contract.getStatus() != null && contract.getStatus() == 1 ? "Active" : "Inactive");
+        return dto;
     }
 
+
     @GetMapping
-    @PreAuthorize("hasAnyRole('ROLE_USER', 'ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('USER', 'ADMIN')")
     public ResponseEntity<ApiResponse<List<ContractEmployeeDTO>>> getAllContracts() {
 
         List<ContractEmployeeDTO> dtos = service.findAll().stream()
@@ -92,7 +102,7 @@ public class EmployeeContractController {
     }
 
     @PostMapping
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<ApiResponse<EmployeeContract>> addContract(@RequestBody EmployeeContract contract) {
         contract.setId(0);
         EmployeeContract saved = service.save(contract);
@@ -107,8 +117,9 @@ public class EmployeeContractController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
+
     @PutMapping("/{id}")
-    @PreAuthorize("hasAnyRole('ROLE_ADMIN')")
+    @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<ApiResponse<EmployeeContract>> updateContract(
             @PathVariable int id,
             @RequestBody EmployeeContract contract) {
