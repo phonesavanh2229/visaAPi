@@ -3,6 +3,7 @@ package com.example.VisaAndContractEmployee.controller;
 import com.example.VisaAndContractEmployee.dto.ApiResponse;
 import com.example.VisaAndContractEmployee.dto.LoginRequest;
 import com.example.VisaAndContractEmployee.dto.LoginResponsesDTO;
+import com.example.VisaAndContractEmployee.dto.RegisterRequest;
 import com.example.VisaAndContractEmployee.exception.InvalidCredentialsException;
 import com.example.VisaAndContractEmployee.model.UserEntity;
 import com.example.VisaAndContractEmployee.ratelimiter.IpRateLimiter;
@@ -14,6 +15,7 @@ import java.time.LocalDateTime;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.access.prepost.PreAuthorize;
 import org.springframework.web.bind.annotation.*;
 
 /**
@@ -29,9 +31,8 @@ public class AuthController {
     AuthService authService;
     private final IpRateLimiter rateLimiter = new IpRateLimiter(5, 60_000);
 
-
     @PostMapping("/register")
-    public ResponseEntity<ApiResponse<String>> register(HttpServletRequest request, @RequestBody UserEntity user) {
+    public ResponseEntity<ApiResponse<?>> register(HttpServletRequest request, @RequestBody RegisterRequest registerRequest) {
         if (!rateLimiter.isAllowed(request.getRemoteAddr())) {
             ApiResponse<String> response = ApiResponse.<String>builder()
                     .success(false)
@@ -44,31 +45,10 @@ public class AuthController {
             return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS).body(response);
         }
 
-        try {
-            authService.register(user);
-
-            ApiResponse<String> response = ApiResponse.<String>builder()
-                    .success(true)
-                    .status(201)
-                    .message("User registered successfully")
-                    .data(null)
-                    .timestamp(LocalDateTime.now())
-                    .build();
-
-            return ResponseEntity.status(HttpStatus.CREATED).body(response);
-
-        } catch (RuntimeException e) {
-            ApiResponse<String> response = ApiResponse.<String>builder()
-                    .success(false)
-                    .status(400)
-                    .message(e.getMessage())
-                    .data(null)
-                    .timestamp(LocalDateTime.now())
-                    .build();
-
-            return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(response);
-        }
+        ApiResponse<?> response = authService.registerMember(registerRequest);
+        return ResponseEntity.status(response.getStatus()).body(response);
     }
+
 
     @PostMapping("/login")
     public ResponseEntity<?> login(HttpServletRequest request, HttpServletResponse response, @RequestBody LoginRequest loginRequest) {

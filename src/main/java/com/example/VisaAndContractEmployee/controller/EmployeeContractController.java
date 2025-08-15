@@ -117,7 +117,6 @@ public class EmployeeContractController {
 
         return ResponseEntity.status(HttpStatus.CREATED).body(response);
     }
-
     @PutMapping("/{id}")
     @PreAuthorize("hasAnyRole('ADMIN')")
     public ResponseEntity<ApiResponse<EmployeeContract>> updateContract(
